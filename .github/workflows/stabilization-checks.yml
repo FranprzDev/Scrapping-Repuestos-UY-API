@@ -1,0 +1,39 @@
+name: Stabilization checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm run lint
+      - run: pnpm run test:migrations
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:local-test-only@127.0.0.1:5432/repuestos_stabilization
+          TEST_LEGACY_DATABASE_URL: postgresql://postgres:local-test-only@127.0.0.1:5432/repuestos_stabilization_legacy
+      - run: node --test dist/scraping/inventory/inventory-store.service.test.js dist/scraping/catalog-scraping.service.test.js dist/scraping/scraping.controller.test.js dist/scraping/scraping.scheduler.test.js dist/scraping/domain/feyvi.test.js dist/scraping/domain/domain-quality.test.js dist/scraping/backfills/feyvi-product-backfill.test.js
+      - run: docker build --tag repuestos-stabilization:test .

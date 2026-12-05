@@ -20,6 +20,7 @@ RUN npx playwright install --with-deps chromium
 
 COPY --from=builder /app/dist ./dist
 COPY migrations ./migrations
+COPY scripts/db-migrate.cjs ./scripts/db-migrate.cjs
 COPY docs/sql ./docs/sql
 RUN test -f dist/cli/catalog-command.js
 

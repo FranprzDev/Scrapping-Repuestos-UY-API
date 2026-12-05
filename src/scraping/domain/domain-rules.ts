@@ -1,3 +1,5 @@
+import { FEYVI_CATALOG_SITES, FEYVI_PRODUCT_URL_PATTERN } from './feyvi';
+
 export type PreferredMethod = 'http' | 'api' | 'playwright-fallback';
 
 export interface DomainRule {
@@ -290,9 +292,10 @@ export const DOMAIN_RULES: DomainRule[] = [
   {
     id: 'feyvi',
     hostnames: ['feyvi.com.uy', 'www.feyvi.com.uy'],
+    seedUrls: [...FEYVI_CATALOG_SITES],
     preferredMethod: 'http',
     preserveOutOfStock: true,
-    productUrlPatterns: [/^https?:\/\/(?:www\.)?feyvi\.com\.uy\/repuestos\/(?:[^/?#]+\/){2}[^/?#]+\/?$/i],
+    productUrlPatterns: [FEYVI_PRODUCT_URL_PATTERN],
     categoryUrlPatterns: [
       /^https?:\/\/(?:www\.)?feyvi\.com\.uy\/repuestos\/(?:[^/?#]+\/){1,2}(?:page-\d+\/)?$/i,
     ],

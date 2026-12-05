@@ -202,6 +202,7 @@ export class ScrapingController {
     @Query('snapshotBefore') snapshotBefore?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
+    @Query('includeTotal') includeTotal?: string,
   ) {
     return this.catalogScrapingService.getCurrentInventory({
       site,
@@ -214,7 +215,7 @@ export class ScrapingController {
     }, {
       limit: Number(limit),
       offset: Number(offset),
-    });
+    }, includeTotal !== 'false');
   }
 
   @Get('scraping/inventory/vehicle-brands')

@@ -2,6 +2,21 @@ import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { CatalogScrapingService } from './catalog-scraping.service';
 
+test('paginación sin total usa lookahead, no cuenta ni pierde la última página', async () => {
+  const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const pagination: unknown[] = [];
+  const service = new CatalogScrapingService({} as never, {
+    async getFilteredPage(_filters: unknown, page: unknown) { pagination.push(page); return rows; },
+    async countFiltered() { throw new Error('El sondeo acotado no debe contar todo el catálogo'); },
+  } as never, {} as never, {} as never);
+  const first = await service.getCurrentInventory({ site: 'feyvi' }, { limit: 2, offset: 0 }, false);
+  assert.deepEqual(first, { products: [{ id: 'a' }, { id: 'b' }], hasMore: true, total: null });
+  rows.splice(1);
+  const last = await service.getCurrentInventory({ site: 'feyvi' }, { limit: 2, offset: 2 }, false);
+  assert.deepEqual(last, { products: [{ id: 'a' }], hasMore: false, total: null });
+  assert.deepEqual(pagination, [{ limit: 2, offset: 0, lookahead: true }, { limit: 2, offset: 2, lookahead: true }]);
+});
+
 test('getRunById expone trace y payload de sitios', async () => {
   const postgresService = {
     async ensureCatalogTables() {},

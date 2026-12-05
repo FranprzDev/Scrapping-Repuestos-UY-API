@@ -306,13 +306,18 @@ export class CatalogScrapingService {
     return this.refreshCatalogInventory();
   }
 
-  async getCurrentInventory(filters: InventoryQueryFilters = {}, pagination: InventoryQueryPagination = {}) {
+  async getCurrentInventory(filters: InventoryQueryFilters = {}, pagination: InventoryQueryPagination = {}, includeTotal = true) {
     const pageSize = clampPageSize(pagination.limit);
     const offset = clampOffset(pagination.offset);
-    const products = await this.inventoryStoreService.getFilteredPage(filters, {
+    const rows = await this.inventoryStoreService.getFilteredPage(filters, {
       limit: pageSize,
       offset,
+      ...(!includeTotal ? { lookahead: true } : {}),
     });
+    if (!includeTotal) {
+      return { products: rows.slice(0, pageSize), hasMore: rows.length > pageSize, total: null };
+    }
+    const products = rows;
     const total = await this.inventoryStoreService.countFiltered(filters);
     const hasMore = offset + products.length < total;
 

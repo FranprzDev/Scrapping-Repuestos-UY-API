@@ -113,6 +113,16 @@ Body opcional:
 - `GET /scraping/inventory`
 - `GET /scraping/inventory?site=https://taxitor.uy/`
 
+Para sondeos acotados, `GET /scraping/inventory?site=feyvi&limit=25&includeTotal=false`
+omite el recuento completo: devuelve `total: null` y calcula `hasMore` con una fila
+adicional, sin devolverla al cliente. El límite público sigue siendo 200. Se puede
+combinar con `offset` y `snapshotBefore`; los consumidores deben avanzar por las
+filas recibidas y terminar cuando `hasMore=false`. Sin ese parámetro, el contrato
+de `total` numérico se conserva.
+
+Feyvi comparte las mismas 20 categorías entre el DTO manual y el scheduler semanal.
+Sus URLs `page-N` se recorren como listados y nunca se aceptan como fichas de producto.
+
 La API no expone frontend HTML. El consumo se realiza exclusivamente mediante sus endpoints HTTP/JSON.
 
 ### Refresh completo

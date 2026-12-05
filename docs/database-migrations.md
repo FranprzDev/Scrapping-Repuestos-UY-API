@@ -49,6 +49,70 @@ El comando `pnpm run dev:local` también inicia PostgreSQL, ejecuta las migracio
 
 `node-pg-migrate` registra cada ejecución en `pgmigrations`. Una migración aplicada no vuelve a ejecutarse.
 
+## Recuperación del orden de octubre de 2026
+
+`db:migrate` usa `scripts/db-migrate.cjs`, portable entre Windows y Linux. Requiere
+`DATABASE_URL` en producción; el valor local predeterminado sigue siendo el de arriba.
+No modifica migraciones antiguas ni reescribe `pgmigrations`.
+
+La migración `1792167400000_improve_inventory_search_relevance` se incorporó después
+de `1792167600000_clear_repuestosavenida_template_descriptions`. Una base que ya
+había ejecutado esta última puede fallar con «Not run migration … is preceding
+already run migration …». El runner acepta exclusivamente ese par invertido,
+verifica SHA-256 de ambos archivos y exige que el resto del historial sea un prefijo
+exacto del orden esperado. Mantiene el advisory lock durante comprobación y
+ejecución y rechaza cualquier otro hueco, duplicado, archivo desconocido o cambio
+del par histórico. No se debe usar `--no-check-order` de forma general.
+
+Validación reproducible, después de `pnpm run build`, sobre PostgreSQL desechable:
+
+```powershell
+$env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/repuestos_stabilization'
+$env:TEST_LEGACY_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/repuestos_stabilization_legacy'
+pnpm run test:migrations
+```
+
+El validador sólo acepta esos nombres de base en localhost. Crea bases ausentes,
+representa el esquema legacy y reproduce tanto el orden normal como el error
+histórico. Comprueba up, repetición sin pendientes, down y reaplicación, exclusión
+entre conexiones y preservación de precio/SKU/disponibilidad. No elimina las bases.
+Los datos de prueba quedan disponibles para inspección hasta detener/eliminar la
+instancia temporal.
+
+## Migraciones de estabilización
+
+- `1796472000000_inventory_provider_pagination`: índices para páginas recientes y
+  snapshot por proveedor, estadísticas de la expresión host y `ANALYZE`. No modifica
+  productos. El validador usa `EXPLAIN ANALYZE` sobre 20.000 filas locales y exige
+  usar el índice adecuado sin ordenar todo el proveedor. Los tiempos locales no
+  son una promesa de latencia de producción.
+- `1796472100000_quarantine_feyvi_pagination_rows`: las URLs Feyvi terminadas en
+  `page-N` son categorías. Conserva su JSON completo en una tabla de respaldo y
+  sólo agrega `catalogQuality=placeholder` para que no salgan como productos.
+  No elimina filas ni cambia precio, stock, SKU o fechas. El down restaura el JSON
+  exacto y se niega a sobrescribir cambios concurrentes o filas desaparecidas.
+
+Ambas usan transacción y un `lock_timeout` de 5 segundos. La creación de índices
+puede bloquear escrituras mientras se construyen; una espera de lock excesiva o
+un error cancela la migración y el predeploy. Dimensionar esa ventana al aprobar
+el despliegue. El rollback conjunto de estas dos migraciones es:
+
+```bash
+pnpm run db:migrate -- down 2
+```
+
+Antes de aplicarlas, cuantificar la cuarentena prevista mediante esta consulta de
+lectura y revisar que las URLs sean listados, no fichas físicas:
+
+```sql
+SELECT id, source_url, product->>'productName' AS name
+FROM scraping_inventory
+WHERE source_url ~* '^https?://(www\.)?feyvi\.com\.uy/repuestos/([^/?#]+/){1,2}page-[0-9]+/?$';
+```
+
+En CI, `stabilization-checks.yml` valida PostgreSQL temporal y construye la imagen
+Docker. Esto no publica servicios ni ejecuta migraciones de producción.
+
 ## Despliegue en Railway
 
 Railway ejecuta este paso antes de activar una nueva versión:
