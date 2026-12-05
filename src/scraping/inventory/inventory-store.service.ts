@@ -56,6 +56,8 @@ export interface InventoryQueryFilters {
 export interface InventoryQueryPagination {
   limit?: number;
   offset?: number;
+  /** Internal lookahead, applied after clamping the public page size. */
+  lookahead?: boolean;
 }
 
 export interface InventoryStats {
@@ -971,7 +973,8 @@ function normalizeStatsSiteKey(value: string): string {
 
 function buildInventoryQuery(filters: InventoryQueryFilters, pagination: InventoryQueryPagination = {}) {
   const { whereClause, params, search } = buildInventoryConditions(filters);
-  const limit = normalizeLimit(pagination.limit);
+  const pageSize = normalizeLimit(pagination.limit);
+  const limit = pageSize === undefined ? undefined : pageSize + (pagination.lookahead ? 1 : 0);
   const offset = normalizeOffset(pagination.offset);
   const relevanceSql = search ? buildSearchRelevanceSql(search) : undefined;
   const orderBy = buildOrderByClause(
@@ -1073,8 +1076,10 @@ function buildInventoryConditions(filters: InventoryQueryFilters) {
     if (!matchedHosts.length) {
       conditions.push('FALSE');
     } else {
-      params.push(matchedHosts);
-      conditions.push(`${normalizedInventorySiteHostExpression()} = ANY($${params.length}::text[])`);
+      params.push(matchedHosts.length === 1 ? matchedHosts[0] : matchedHosts);
+      conditions.push(matchedHosts.length === 1
+        ? `${normalizedInventorySiteHostExpression()} = $${params.length}`
+        : `${normalizedInventorySiteHostExpression()} = ANY($${params.length}::text[])`);
     }
   }
 

@@ -92,11 +92,7 @@ export class ScrapingSchedulerService implements OnModuleInit {
       }
 
       const configuredHosts = new Set(configuredSites.map((site) => normalizeHost(site.hostname)));
-      const domainFallbackUrls = DOMAIN_RULES
-        .filter((rule) => rule.seedUrls?.length)
-        .filter((rule) => runAll || siteIds.includes(rule.id))
-        .filter((rule) => !configuredHosts.has(normalizeHost(rule.hostnames[0] ?? rule.id)))
-        .flatMap((rule) => rule.seedUrls ?? []);
+      const domainFallbackUrls = productionDomainFallbackUrls(siteIds, configuredHosts);
 
       if (domainFallbackUrls.length > 0) {
         try {
@@ -230,3 +226,11 @@ function normalizeHost(value: string): string {
   }
 }
 
+
+export function productionDomainFallbackUrls(siteIds: readonly string[], configuredHosts: ReadonlySet<string>): string[] {
+  return DOMAIN_RULES
+    .filter(rule => rule.seedUrls?.length)
+    .filter(rule => siteIds.includes('all') || siteIds.includes(rule.id))
+    .filter(rule => !configuredHosts.has(normalizeHost(rule.hostnames[0] ?? rule.id)))
+    .flatMap(rule => rule.seedUrls ?? []);
+}

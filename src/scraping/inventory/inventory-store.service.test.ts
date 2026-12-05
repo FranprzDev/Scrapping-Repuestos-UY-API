@@ -78,6 +78,19 @@ test('getFilteredPage limita el resultado a 200 y aplica offset', async () => {
   assert.deepEqual(capturedParams, [200, 15]);
 });
 
+test('lookahead agrega sólo un registro después de limitar a 200, también con snapshot', async () => {
+  let capturedSql = '';
+  let capturedParams: unknown[] = [];
+  const service = new InventoryStoreService({
+    async query(sql: string, params: unknown[]) {
+      capturedSql = sql; capturedParams = params; return { rows: [] } as never;
+    },
+  } as never);
+  await service.getFilteredPage({ site: 'Feyvi', snapshotBefore: '2026-11-22T00:00:00Z' }, { limit: 500, offset: 275, lookahead: true });
+  assert.ok(capturedSql.includes('ORDER BY created_at DESC, id ASC'));
+  assert.deepEqual(capturedParams, ['feyvi.com.uy', '2026-11-22T00:00:00.000Z', 201, 275]);
+});
+
 test('getFilteredPage congela membresia y orden con snapshotBefore', async () => {
   let capturedSql = '';
   let capturedParams: unknown[] = [];
@@ -100,7 +113,7 @@ test('getFilteredPage congela membresia y orden con snapshotBefore', async () =>
   assert.ok(capturedSql.includes('LIMIT $3'));
   assert.ok(capturedSql.includes('OFFSET $4'));
   assert.deepEqual(capturedParams, [
-    ['selvir.com.uy'],
+    'selvir.com.uy',
     '2026-10-09T17:00:00.000Z',
     200,
     400,
@@ -279,8 +292,8 @@ test('getFilteredPage normaliza el filtro por sitio sin depender de www', async 
 
   await service.getFilteredPage({ site: 'selvir.com.uy' }, {});
 
-  assert.ok(capturedSql.includes('ANY($1::text[])'));
-  assert.deepEqual(capturedParams, [['selvir.com.uy']]);
+  assert.ok(capturedSql.includes('= $1'));
+  assert.deepEqual(capturedParams, ['selvir.com.uy']);
 });
 
 test('getFilteredPage acepta nombre visible de la casa como filtro', async () => {
@@ -295,7 +308,7 @@ test('getFilteredPage acepta nombre visible de la casa como filtro', async () =>
 
   await service.getFilteredPage({ site: 'Selvir' }, {});
 
-  assert.deepEqual(capturedParams, [['selvir.com.uy']]);
+  assert.deepEqual(capturedParams, ['selvir.com.uy']);
 });
 
 test('getFilteredPage filtra por marca vehicular con tabla relacional', async () => {
@@ -334,7 +347,7 @@ test('getVehicleBrandStats recalcula cantidades dentro de la casa seleccionada',
   assert.deepEqual(stats, [{ id: 'fiat', label: 'Fiat', total: 3 }]);
   assert.ok(capturedSql.includes('LEFT JOIN scraping_inventory'));
   assert.ok(capturedSql.includes('regexp_replace'));
-  assert.deepEqual(capturedParams, [['selvir.com.uy']]);
+  assert.deepEqual(capturedParams, ['selvir.com.uy']);
 });
 
 test('upsertSiteProducts persiste compatibleBrands y sincroniza relaciones', async () => {

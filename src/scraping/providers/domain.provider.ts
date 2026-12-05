@@ -1552,7 +1552,7 @@ export function extractSelvirArchiveSummary(body: string, finalUrl: string): { c
 
   const text = root.text ?? '';
   const resultsMatch =
-    text.match(/mostrando\s+\d+\s*[â€“-]\s*\d+\s+de\s+(\d+)\s+resultados/i)
+    text.match(/mostrando\s+\d+\s*(?:[\u2013\u2014-]|â€“)\s*\d+\s+de\s+(\d+)\s+resultados/i)
     ?? text.match(/mostrando\s+los\s+(\d+)\s+resultados/i);
   if (!resultsMatch) {
     return undefined;
@@ -1601,7 +1601,7 @@ export function extractTaxitorPaginationSummary(body: string, finalUrl: string):
       nextPageUrl = href;
     }
 
-    if (rel.includes('last') || label === 'Â»') {
+    if (rel.includes('last') || label === '\u00bb' || label === 'Â»') {
       lastPageUrl = href;
     }
 
@@ -1611,7 +1611,7 @@ export function extractTaxitorPaginationSummary(body: string, finalUrl: string):
       }
     }
 
-    if (!lastPageUrl && typeof pageNumber === 'number' && label === 'Â»') {
+    if (!lastPageUrl && typeof pageNumber === 'number' && (label === '\u00bb' || label === 'Â»')) {
       lastPageUrl = href;
     }
   }

@@ -2,7 +2,8 @@ import { extractProductsFromHtml, validFeyviPrice } from '../domain/domain-html'
 import { findDomainRule } from '../domain/domain-rules';
 import { ProductRecord } from '../interfaces/scraping.types';
 
-export const FEYVI_PRODUCT_URL_PATTERN = /^https?:\/\/(?:www\.)?feyvi\.com\.uy\/repuestos\/(?:[^/]+\/){2}[^/?#]+\/?$/i;
+import { FEYVI_PRODUCT_URL_PATTERN } from '../domain/feyvi';
+export { FEYVI_PRODUCT_URL_PATTERN } from '../domain/feyvi';
 
 const INVALID_IMAGE_PATTERN = /(?:logo|favicon|placeholder|no-image|sin-imagen|loader|sprite|banner|promo|medios?[-_]?pago|visa|mastercard|whatsapp|facebook|instagram|abt__yt_mwi__icon|design\/themes|\/icons?\/)/i;
 const PRODUCT_IMAGE_PATTERN = /\/images\/(?:thumbnails\/\d+\/\d+\/)?detailed\/.+\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/i;

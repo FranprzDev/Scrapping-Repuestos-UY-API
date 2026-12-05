@@ -6,6 +6,17 @@ import { extractCandidateLinks, extractProductsFromHtml } from './domain-html';
 import { findDomainRule } from './domain-rules';
 import { canonicalSiteKey } from './site-key';
 import { qualityGate } from './product-quality';
+import { isFeyviProductUrl } from '../backfills/feyvi-product-backfill';
+
+test('Feyvi conserva páginas paginadas para discovery pero nunca como fichas o backfill', () => {
+  const url = 'https://www.feyvi.com.uy/repuestos/carroceria/estructura-delantera-y-guardabarros/page-2/';
+  const rule = findDomainRule(url)!;
+  assert.ok(rule.categoryUrlPatterns.some(pattern => pattern.test(url)));
+  assert.equal(rule.productUrlPatterns.some(pattern => pattern.test(url)), false);
+  assert.equal(isFeyviProductUrl(url), false);
+  assert.deepEqual(qualityGate([{ productName: 'Estructura Delantera Y Guardabarros', sourceUrl: url,
+    sku: '95198268GMC', price: '611', availability: 'in_stock', provider: 'domain', extractedAt: '2026-10-19T12:19:33Z' }], rule), []);
+});
 
 test('feyvi detecta producto y paginacion desde una card de listado', () => {
   const rule = findDomainRule('https://www.feyvi.com.uy/repuestos/acabamiento-exterior/');
