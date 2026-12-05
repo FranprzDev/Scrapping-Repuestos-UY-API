@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Inject, NotFoundException, Param, Post, Query, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Inject, NotFoundException, Param, Post, Query, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { MutationPermission, ScrapingMutationGuard } from './mutation-auth';
 import { CatalogScrapeRequestDto, DEFAULT_CATALOG_SITES, SingleSiteCatalogScrapeRequestDto } from './dto/catalog-request.dto';
 import { CrawlRequestDto, DomainProviderConfigDto, ExtractRequestDto, JobIdParamDto, ScrapeRequestDto } from './dto/scrape-request.dto';
 import { ADMITTED_HOUSES, findDomainRule } from './domain/domain-rules';
@@ -23,6 +24,7 @@ const INVENTORY_HOUSE_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 @Controller()
+@UseGuards(ScrapingMutationGuard)
 export class ScrapingController {
   constructor(
     @Inject(ScrapingService)
@@ -50,6 +52,7 @@ export class ScrapingController {
   }
 
   @Post('scraping/scrape')
+  @MutationPermission('scrape')
   async scrape(@Body() payload: ScrapeRequestDto, @Query() config: DomainProviderConfigDto) {
     if (config.async === 'true') {
       return this.jobQueueService.enqueue('scrape', {
@@ -62,6 +65,7 @@ export class ScrapingController {
   }
 
   @Post('scraping/crawl')
+  @MutationPermission('scrape')
   async crawl(@Body() payload: CrawlRequestDto, @Query() config: DomainProviderConfigDto) {
     if (config.async === 'true') {
       return this.jobQueueService.enqueue('crawl', {
@@ -74,6 +78,7 @@ export class ScrapingController {
   }
 
   @Post('scraping/extract')
+  @MutationPermission('scrape')
   async extract(@Body() payload: ExtractRequestDto, @Query() config: DomainProviderConfigDto) {
     if (config.async === 'true') {
       return this.jobQueueService.enqueue('extract', {
@@ -86,6 +91,7 @@ export class ScrapingController {
   }
 
   @Post('scraping/catalog/run')
+  @MutationPermission('scrape')
   @HttpCode(202)
   async runCatalog(@Body() payload: CatalogScrapeRequestDto, @Query('exclude_sites') excludeSites?: string) {
     const job = await this.jobQueueService.enqueue('catalog-run', {
@@ -100,6 +106,7 @@ export class ScrapingController {
   }
 
   @Post('scraping/inventory/refresh')
+  @MutationPermission('sync')
   @HttpCode(202)
   async refreshInventory(@Query('exclude_sites') excludeSites?: string) {
     const job = await this.jobQueueService.enqueue('catalog-run', {
@@ -114,26 +121,25 @@ export class ScrapingController {
   }
 
   @Post('scraping/inventory/reset')
+  @MutationPermission('destructive')
   @HttpCode(200)
   async resetInventory() {
     return this.catalogScrapingService.resetCatalogData();
   }
 
   @Post('scraping/inventory/compatibility-refresh')
+  @MutationPermission('admin')
   @HttpCode(200)
   refreshInventoryCompatibility(@Query('site') site?: string) {
     return this.catalogScrapingService.refreshCompatibility(site);
   }
 
   @Post('scraping/inventory/refresh-existing-links')
+  @MutationPermission('sync')
   @HttpCode(202)
   async refreshExistingLinks(@Query('site') site?: string, @Headers('x-inventory-refresh-token') token?: string) {
     if (!site?.trim()) {
       throw new BadRequestException('site es obligatorio para refrescar links existentes');
-    }
-    const expectedToken = process.env.INVENTORY_REFRESH_TOKEN;
-    if (process.env.NODE_ENV === 'production' && (!expectedToken || token !== expectedToken)) {
-      throw new UnauthorizedException('Token de refresh invalido');
     }
 
     const job = await this.jobQueueService.enqueue('refresh-existing-links', { site: site.trim() });
@@ -145,12 +151,9 @@ export class ScrapingController {
   }
 
   @Post('scraping/production/run')
+  @MutationPermission('sync')
   @HttpCode(202)
   async runProductionCatalog(@Headers('x-inventory-refresh-token') token?: string) {
-    const expectedToken = process.env.INVENTORY_REFRESH_TOKEN;
-    if (process.env.NODE_ENV === 'production' && (!expectedToken || token !== expectedToken)) {
-      throw new UnauthorizedException('Token de refresh invalido');
-    }
 
     const job = await this.jobQueueService.enqueue('production-catalog-run', {});
     return {
@@ -161,6 +164,7 @@ export class ScrapingController {
   }
 
   @Post('scraping/quick-run')
+  @MutationPermission('scrape')
   @HttpCode(202)
   quickRunSingleSite(@Body() payload: SingleSiteCatalogScrapeRequestDto) {
     return this.jobQueueService.enqueue('catalog-run', {
@@ -175,6 +179,7 @@ export class ScrapingController {
   }
 
   @Post('start-scrapping-uy')
+  @MutationPermission('scrape')
   @HttpCode(202)
   async startScrappingUy(@Body() payload: CatalogScrapeRequestDto, @Query('exclude_sites') excludeSites?: string) {
     const job = await this.jobQueueService.enqueue('catalog-run', {
